@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <title>割合のグラフ・マスター決定版</title>
+    <style>
+        :root { --main: #00c853; --hidden: #ff1744; --bg: #111; --gold: #ffd700; --rainbow: linear-gradient(90deg, #ff0000, #ff7f00, #ffff00, #00ff00, #0000ff, #4b0082, #9400d3); }
+        body { font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; background: var(--bg); color: white; text-align: center; margin: 0; overflow-x: hidden; }
+        .container { background: #222; max-width: 600px; margin: 20px auto; padding: 25px; border-radius: 30px; border: 5px solid #444; position: relative; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        .hidden-mode { border-color: var(--hidden); box-shadow: 0 0 30px var(--hidden); }
+        
+        .settings { margin-bottom: 20px; background: #333; padding: 15px; border-radius: 15px; border: 1px solid #444; }
+        .q-text { font-size: 1.25rem; font-weight: bold; background: #333; padding: 20px; border-radius: 15px; min-height: 80px; margin-bottom: 20px; border-left: 8px solid var(--main); line-height: 1.6; }
+        .hidden-mode .q-text { border-left-color: var(--hidden); }
+        
+        .btn { padding: 16px; width: 100%; background: #444; color: white; border: none; border-radius: 50px; font-size: 1.1rem; cursor: pointer; font-weight: bold; margin-bottom: 12px; box-shadow: 0 4px 0 #000; transition: 0.1s; }
+        .btn:active:not(:disabled) { transform: translateY(4px); box-shadow: none; }
+        .btn-hint { background: #555; font-size: 0.85rem; width: auto; padding: 8px 15px; margin: 3px; border-radius: 8px; display: none; border: 1px solid #777; color: #00e676; }
+
+        #hint-area { margin: 10px 0; min-height: 50px; color: #00e676; font-style: italic; font-size: 1rem; line-height: 1.4; }
+        #explanation { display: none; background: #424242; padding: 20px; border-radius: 15px; margin-top: 15px; text-align: left; line-height: 1.6; border: 3px solid var(--gold); }
+
+        /* FEVER演出 */
+        #fever-screen { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: black; z-index: 9999; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+        .fever-text { font-size: 6rem; font-weight: 900; background: var(--rainbow); -webkit-background-clip: text; -webkit-text-fill-color: transparent; animation: flash 0.1s infinite, scale 0.5s infinite alternate; }
+        @keyframes flash { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        @keyframes scale { from { transform: scale(1); } to { transform: scale(1.1); } }
+        .fever-sub { font-size: 2rem; color: var(--gold); margin-top: 20px; text-shadow: 0 0 10px var(--gold); }
+        .star { position: absolute; font-size: 40px; animation: fall 2s infinite linear; }
+        @keyframes fall { 0% { transform: translateY(-10vh) rotate(0); } 100% { transform: translateY(110vh) rotate(720deg); } }
+    </style>
+</head>
+<body>
+
+<div class="container" id="main-area">
+    <div id="start-screen">
+        <h1 style="color:var(--main); font-size:2.2rem; margin-bottom:10px;">👾 モンスターパーク<br>割合マスターへの道</h1>
+        <div class="settings">
+            <label style="cursor:pointer; font-size:1.1rem;"><input type="checkbox" id="use-hint" checked style="transform:scale(1.5); margin-right:10px;"> ヒント機能をONにする</label>
+        </div>
+        <p style="color:#ccc;">電卓を用意してください！<br>まずは基礎修行（10問）からスタート！</p>
+        <button class="btn" style="background:var(--main); font-size:1.3rem;" onclick="initGame(1)">修行を開始する</button>
+    </div>
+
+    <div id="game-screen" style="display:none;">
+        <div style="display:flex; justify-content:space-between; margin-bottom:10px; color:#aaa; font-weight:bold;">
+            <span id="stage-name">STAGE 1</span>
+            <span>のこり <span id="q-remain">0</span>問</span>
+        </div>
+        <div id="q-text" class="q-text"></div>
+        
+        <div id="hint-ctrl">
+            <button class="btn-hint" id="h1-btn" onclick="showHint(1)">ヒント①</button>
+            <button class="btn-hint" id="h2-btn" onclick="showHint(2)">ヒント②</button>
+            <button class="btn-hint" id="h3-btn" onclick="showHint(3)">ヒント③</button>
+        </div>
+        <div id="hint-area"></div>
+
+        <div id="choices"></div>
+        
+        <div id="explanation"></div>
+        <button id="next-btn" class="btn" style="display:none; background:var(--main); margin-top:15px;" onclick="nextQuestion()">最初からやり直す</button>
+    </div>
+
+    <div id="unlock-screen" style="display:none;">
+        <h2 style="color:var(--hidden); font-size:2.5rem; animation: flash 0.5s infinite;">解放！</h2>
+        <p style="font-size:1.2rem;">基礎修行をクリアしました！<br>次はいよいよ「伝説のステージ」です。</p>
+        <p>テストに出る「ひっかけ問題」が15問連続で出ます。<br>ミスしたら最初から...。全問正解を目指せ！</p>
+        <button class="btn" style="background:var(--hidden); font-size:1.3rem;" onclick="initGame(2)">伝説のステージへ</button>
+    </div>
+
+    <div id="failed-screen" style="display:none;">
+        <h2 style="color:#ff1744; font-size:2rem;">MISS!</h2>
+        <p>あきらめるな！もう一度修行だ！</p>
+        <button class="btn" onclick="location.reload()">タイトルへ戻る</button>
+    </div>
+</div>
+
+<div id="fever-screen">
+    <p class="fever-text">極・合格</p>
+    <p class="fever-sub">🏆 伝説の支配人 🏆</p>
+    <div id="effect-area"></div>
+    <button class="btn" style="width:250px; margin-top:50px; background:white; color:black; border:none; z-index:10000;" onclick="location.reload()">タイトルへ戻る</button>
+</div>
+
+<script>
+// 問題プール1（基礎10問：テスト頻出の基礎知識）
+const pool1 = [
+    { q: "「5%」を小数に直すといくら？", c: ["0.5", "0.05", "0.005"], a: 1, e: "百分率は全体を100としたものです。100でわるので 5 ÷ 100 = 0.05 になります！", h: ["1%は0.01だよ", "位を2つ左にずらそう", "電卓で 5 ÷ 100 をやってみて！"] },
+    { q: "「0.12」を百分率（%）に直すと？", c: ["12%", "1.2%", "120%"], a: 0, e: "小数を%にするには100をかけます。 0.12 × 100 = 12 だね。", h: ["さっきの反対だよ", "100をかけてみて", "0.12 × 100 を計算しよう"] },
+    { q: "帯グラフで、目盛りが「35」から「60」まである項目は何%？", c: ["60%", "35%", "25%"], a: 2, e: "グラフの長さは「終わりの数 － 始まりの数」です。 60 － 35 = 25 だね！", h: ["引き算を使おう", "60から35を引くと？", "定規のメモリを数えるのと同じだよ"] },
+    { q: "円グラフで、ちょうど半分の位置まである項目は何%？", c: ["100%", "50%", "25%"], a: 1, e: "全体（100%）の半分なので、50%になります。", h: ["ピザを半分に分けたときだよ", "100の半分は？", "50 + 50 = 100 だね"] },
+    { q: "全体200匹のうち、20%がドラゴン。ドラゴンは何匹？", c: ["20匹", "40匹", "2匹"], a: 1, e: "200 × 0.2 = 40匹。電卓でかけるだけでOK！", h: ["20%は小数で0.2だ", "200 × 0.2 を計算しよう", "全体に割合をかけるんだよ"] },
+    { q: "全体400匹の10%と、全体200匹の20%。数はどっちが多い？", c: ["400の10%", "200の20%", "どちらも同じ"], a: 2, e: "400 × 0.1 = 40。 200 × 0.2 = 40。どちらも同じ数になります！", h: ["両方計算してみよう", "片方は 400 × 0.1、もう片方は 200 × 0.2", "計算結果をくらべてみて"] },
+    { q: "グラフの項目は、普通どんな順番でならべる？", c: ["好きな順", "大きい順", "小さい順"], a: 1, e: "原則、割合の大きい順に並べます。ただし「その他」は一番最後！", h: ["見やすいグラフのルールだ", "大きいほうから書くんだよ", "教科書p.84を見てみて！"] },
+    { q: "円グラフの目盛り、一周合計で何%？", c: ["12%", "360%", "100%"], a: 2, e: "割合のグラフは、全部合わせて必ず100%になります！", h: ["百分率の「百」の意味は？", "最後は 100 に戻るよ", "全部足すといくらになる？"] },
+    { q: "全体の定員が300人のエリアで、15%が水属性。水属性は何匹？", c: ["15匹", "30匹", "45匹"], a: 2, e: "300 × 0.15 = 45匹 です。電卓を使えばかんたん！", h: ["15%を小数にしよう", "300 × 0.15 を計算しよう", "0.15をかけるんだよ"] },
+    { q: "グラフの「その他」に含めるのはどんな項目？", c: ["一番大きいもの", "割合が小さいもの", "何でもいい"], a: 1, e: "割合が小さい項目をまとめて「その他」にします。最後におきましょう。", h: ["細かいものがたくさんあるときだよ", "最後にまとめるんだ", "ルールを思い出して！"] }
+];
+
+// 問題プール2（応用15問：ひっかけ・テスト対策）
+const pool2 = [
+    { q: "パークA(200匹)の炎20%と、パークB(400匹)の炎10%。炎属性が多いのは？", c: ["パークA", "パークB", "どちらも同じ"], a: 2, e: "Aは 200 × 0.2 = 40。Bは 400 × 0.1 = 40。割合は違っても数は同じです！", h: ["それぞれ計算してみよう", "200 × 0.2 は？", "400 × 0.1 は？"] },
+    { q: "去年は500匹で炎が30%。今年は600匹で炎が25%。数は増えた？", c: ["10匹増えた", "変化なし", "10匹減った"], a: 1, e: "去年 500 × 0.3 = 150。今年 600 × 0.25 = 150。どちらも150匹で変化なし！", h: ["去年の数を出そう", "今年の数を出そう", "150 と 150 をくらべて！"] },
+    { q: "帯グラフで「火」が25%、「水」が「火」の1.2倍の割合のとき、「水」は何%？", c: ["30%", "25.2%", "1.2%"], a: 0, e: "25 × 1.2 = 30% です。割合そのものを計算することもあります。", h: ["火の割合に1.2をかけよう", "25 × 1.2 を電卓で！", "そのまま計算してOK"] },
+    { q: "円グラフで「その他」が20%ある。他が「火30%、水30%、風15%」のとき、残りの「土」は何%？", c: ["5%", "10%", "25%"], a: 0, e: "100 － (20 + 30 + 30 + 15) = 5% です。全部で100になるように考えよう！", h: ["全部足して100から引こう", "今わかっているのを全部たすと？", "100 － 95 は？"] },
+    { q: "全体の数が2倍になると、項目の「数」が同じなら「割合」はどうなる？", c: ["2倍になる", "変わらない", "半分になる"], a: 2, e: "もとにする量（全体）が大きくなると、同じ数でも割合は小さくなります。", h: ["10人中の1人と、20人中の1人、どっちが割合大きい？", "分母が大きくなると...？", "実際に計算してみよう（1÷10 と 1÷20）"] }
+];
+
+// 残り10問を自動生成（応用：割合から全体を出すなど）
+for(let i=0; i<10; i++) {
+    const total = (i+5)*40;
+    const count = total / 4;
+    pool2.push({
+        q: `全体 ${total}匹 のうち、${count}匹 が草属性です。割合は何%？`,
+        c: ["25%", "40%", "20%"],
+        a: 0,
+        e: `${count} ÷ ${total} = 0.25 なので、25% です。`,
+        h: ["電卓でわり算しよう", "部分 ÷ 全体 だよ", "答えに100をかけると%になる！"]
+    });
+}
+
+let questions = [];
+let currentIdx = 0;
+let currentStage = 1;
+
+function initGame(stage) {
+    currentStage = stage;
+    currentIdx = 0;
+    const pool = (stage === 1) ? pool1 : pool2;
+    const count = (stage === 1) ? 10 : 15;
+    questions = [...pool].sort(() => Math.random() - 0.5).slice(0, count);
+    
+    document.getElementById("start-screen").style.display = "none";
+    document.getElementById("unlock-screen").style.display = "none";
+    document.getElementById("game-screen").style.display = "block";
+    if(stage === 2) document.getElementById("main-area").classList.add("hidden-mode");
+    document.getElementById("stage-name").innerText = "STAGE " + stage;
+    showQuestion();
+}
+
+function showQuestion() {
+    const data = questions[currentIdx];
+    document.getElementById("q-text").innerText = data.q;
+    document.getElementById("q-remain").innerText = questions.length - currentIdx;
+    document.getElementById("hint-area").innerText = "";
+    document.getElementById("explanation").style.display = "none";
+    document.getElementById("next-btn").style.display = "none";
+    
+    const useHint = document.getElementById("use-hint").checked;
+    const hintBtns = [document.getElementById("h1-btn"), document.getElementById("h2-btn"), document.getElementById("h3-btn")];
+    hintBtns.forEach(b => {
+        b.style.display = useHint ? "inline-block" : "none";
+        b.disabled = false;
+        b.style.opacity = "1";
+    });
+
+    const choiceArea = document.getElementById("choices");
+    choiceArea.innerHTML = "";
+    data.c.forEach((choice, i) => {
+        const btn = document.createElement("button");
+        btn.className = "btn";
+        btn.innerText = choice;
+        btn.onclick = () => checkAnswer(i);
+        choiceArea.appendChild(btn);
+    });
+}
+
+function showHint(level) {
+    const data = questions[currentIdx];
+    document.getElementById("hint-area").innerText = `💡 ヒント${level}: ${data.h[level-1]}`;
+    const btn = document.getElementById(`h${level}-btn`);
+    btn.disabled = true;
+    btn.style.opacity = "0.3";
+}
+
+function checkAnswer(idx) {
+    const data = questions[currentIdx];
+    const btns = document.getElementById("choices").children;
+    for(let b of btns) b.disabled = true;
+
+    if (idx === data.a) {
+        currentIdx++;
+        if (currentIdx < questions.length) {
+            setTimeout(showQuestion, 600);
+        } else {
+            if (currentStage === 1) showUnlock();
+            else showFever();
+        }
+    } else {
+        document.getElementById("explanation").innerHTML = `<b>❌ まちがい！</b><br>${data.e}`;
+        document.getElementById("explanation").style.display = "block";
+        document.getElementById("next-btn").style.display = "block";
+    }
+}
+
+function nextQuestion() {
+    document.getElementById("game-screen").style.display = "none";
+    document.getElementById("failed-screen").style.display = "block";
+}
+
+function showUnlock() {
+    document.getElementById("game-screen").style.display = "none";
+    document.getElementById("unlock-screen").style.display = "block";
+}
+
+function showFever() {
+    document.getElementById("game-screen").style.display = "none";
+    const fever = document.getElementById("fever-screen");
+    fever.style.display = "flex";
+    const effectArea = document.getElementById("effect-area");
+    for(let i=0; i<60; i++) {
+        const star = document.createElement("div");
+        star.className = "star";
+        star.innerText = ["⭐","✨","💰","🔥","👑","💎"][Math.floor(Math.random()*6)];
+        star.style.left = Math.random() * 100 + "vw";
+        star.style.animationDelay = (Math.random() * 2) + "s";
+        star.style.fontSize = (Math.random() * 20 + 20) + "px";
+        effectArea.appendChild(star);
+    }
+}
+</script>
+</body>
+</html>
